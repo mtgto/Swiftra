@@ -8,12 +8,12 @@ import XCTest
 
 @testable import Swiftra
 
+private func suspend() async throws {
+    try await Task.sleep(nanoseconds: 1_000_000)
+}
+
 class AsyncHandlerTests: XCTestCase {
     struct TestError: Error {}
-
-    private func suspend() async throws {
-        try await Task.sleep(nanoseconds: 1_000_000)
-    }
 
     /// Sends a raw HTTP request to `app` over a connected socket pair, and returns the raw response.
     private func send(_ request: String, to app: App) throws -> String {
@@ -30,8 +30,9 @@ class AsyncHandlerTests: XCTestCase {
         defer { try? group.syncShutdownGracefully() }
         let channel = try ClientBootstrap(group: group)
             .channelInitializer { channel in
-                channel.pipeline.configureHTTPServerPipeline().flatMap {
-                    channel.pipeline.addHandler(App.HTTPHandler(app))
+                channel.eventLoop.makeCompletedFuture {
+                    try channel.pipeline.syncOperations.configureHTTPServerPipeline()
+                    try channel.pipeline.syncOperations.addHandler(App.HTTPHandler(app))
                 }
             }
             .withConnectedSocket(sockets[1])
@@ -55,15 +56,15 @@ class AsyncHandlerTests: XCTestCase {
     func testAsyncHandlers() throws {
         let app = App {
             get("/hello/:name") { req in
-                try await self.suspend()
+                try await suspend()
                 return .text("Hello \(req.params("name", default: "guest"))")
             }
             post("/echo") { req in
-                try await self.suspend()
+                try await suspend()
                 return .data(req.data() ?? Data())
             }
             handle(.PUT, "/put") { req in
-                try await self.suspend()
+                try await suspend()
                 return .text("put", status: .created)
             }
         }
@@ -75,7 +76,7 @@ class AsyncHandlerTests: XCTestCase {
     func testAsyncHandlerError() throws {
         let app = App {
             get("/error") { req in
-                try await self.suspend()
+                try await suspend()
                 throw TestError()
             }
         }
@@ -89,10 +90,28 @@ class AsyncHandlerTests: XCTestCase {
         assert(try send("GET /error HTTP/1.1\r\n\r\n", to: app), status: "502 Bad Gateway", body: "/error true")
     }
 
+    func testFutureOfAnotherEventLoop() throws {
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+        defer { try? group.syncShutdownGracefully() }
+        let app = App {
+            Route(
+                matcher: PathMatcher(method: .GET, path: "/future"),
+                handler: .future { _ in group.next().submit { .text("future") } })
+            Route(
+                matcher: PathMatcher(method: .GET, path: "/error"),
+                handler: .future { _ in group.next().submit { throw TestError() } })
+            error { req, error in
+                .text("\(req.path) \(error is TestError)", status: .badGateway)
+            }
+        }
+        assert(try send("GET /future HTTP/1.1\r\n\r\n", to: app), status: "200 OK", body: "future")
+        assert(try send("GET /error HTTP/1.1\r\n\r\n", to: app), status: "502 Bad Gateway", body: "/error true")
+    }
+
     func testAsyncNotFound() throws {
         let app = App {
             notFound { req in
-                try await self.suspend()
+                try await suspend()
                 return .text("async not found", status: .notFound)
             }
             get("/sync") { req in
@@ -115,10 +134,13 @@ class AsyncHandlerTests: XCTestCase {
         assert(try send("GET /unknown HTTP/1.1\r\n\r\n", to: app), status: "404 Not Found", body: "sync not found")
     }
 
-    static var allTests = [
-        ("testAsyncHandlers", testAsyncHandlers),
-        ("testAsyncHandlerError", testAsyncHandlerError),
-        ("testAsyncNotFound", testAsyncNotFound),
-        ("testSyncNotFound", testSyncNotFound),
-    ]
+    static var allTests: [(String, (AsyncHandlerTests) -> () throws -> Void)] {
+        [
+            ("testAsyncHandlers", testAsyncHandlers),
+            ("testAsyncHandlerError", testAsyncHandlerError),
+            ("testFutureOfAnotherEventLoop", testFutureOfAnotherEventLoop),
+            ("testAsyncNotFound", testAsyncNotFound),
+            ("testSyncNotFound", testSyncNotFound),
+        ]
+    }
 }

@@ -15,12 +15,16 @@ let package = Package(
             targets: ["Swiftra"])
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-nio.git", "2.42.0"..<"3.0.0")
+        .package(url: "https://github.com/apple/swift-nio.git", "2.49.0"..<"3.0.0")
     ],
     targets: [
         .target(
             name: "Swiftra",
-            dependencies: [.product(name: "NIO", package: "swift-nio"), .product(name: "NIOHTTP1", package: "swift-nio")]),
+            dependencies: [
+                .product(name: "NIO", package: "swift-nio"),
+                .product(name: "NIOConcurrencyHelpers", package: "swift-nio"),
+                .product(name: "NIOHTTP1", package: "swift-nio"),
+            ]),
         .executableTarget(
             name: "Example",
             dependencies: ["Swiftra"]),

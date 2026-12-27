@@ -32,8 +32,10 @@ class MatcherTests: XCTestCase {
         XCTAssertEqual(matcher.match(path: components.path), .success(["bar": "こんにちは"]))
     }
 
-    static var allTests = [
-        ("testMatcher", testMatcher),
-        ("testMatcherWithParams", testMatcherWithParams),
-    ]
+    static var allTests: [(String, (MatcherTests) -> () throws -> Void)] {
+        [
+            ("testMatcher", testMatcher),
+            ("testMatcherWithParams", testMatcherWithParams),
+        ]
+    }
 }

@@ -9,6 +9,8 @@ CHANGELOG
 
 ### Changed
 
+- `App`, `Route`, `HandlerType` and `Matcher` conform to `Sendable`, and handlers and the callback of `App.stop` are `@Sendable`
+- Fix data races when `App` is modified while it is running
 - Require Swift 5.6 and macOS 10.15 or later
 - Require SwiftNIO 2.42.0 or later, and update SwiftNIO to 2.106.1
 

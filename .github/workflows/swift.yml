@@ -19,6 +19,9 @@ jobs:
     steps:
     - uses: actions/checkout@v7.0.1
     - name: Build
-      run: swift build -v
+      run: swift build --build-tests -Xswiftc -strict-concurrency=complete 2>&1 | tee "$RUNNER_TEMP/build.log"
+    - name: Check no warnings in this package
+      run: |
+        ! grep -E "^$PWD/(Sources|Tests)/.*warning:" "$RUNNER_TEMP/build.log"
     - name: Run tests
-      run: swift test -v
+      run: swift test -v -Xswiftc -strict-concurrency=complete

@@ -9,7 +9,7 @@ public enum Match: Equatable, Sendable {
     case failure
 }
 
-public protocol Matcher {
+public protocol Matcher: Sendable {
     func match(method: HTTPMethod?, path: String) -> Match
     func match(request: Request) -> Match
 }

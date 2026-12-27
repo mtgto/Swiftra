@@ -27,7 +27,9 @@ class ResponseTests: XCTestCase {
         XCTAssertEqual(String(data: textResponse.data(), encoding: .utf8), #"{"foo":"2001-01-01T00:00:00Z"}"#)
     }
 
-    static var allTests = [
-        ("testResponse", testResponse)
-    ]
+    static var allTests: [(String, (ResponseTests) -> () throws -> Void)] {
+        [
+            ("testResponse", testResponse)
+        ]
+    }
 }

@@ -2,17 +2,27 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import NIO
+import NIOConcurrencyHelpers
 import NIOHTTP1
 
-open class App {
-    public var defaultHeaders: [(String, String)] = []
-    private var loopGroup: EventLoopGroup! = nil
-    private var routes: [Route]
-    private var defaultHandler: HandlerType? = nil
-    private var errorHandler: ErrorHandler? = nil
+// @unchecked because the class is open. All mutable state is in `state`, which is protected by a lock.
+open class App: @unchecked Sendable {
+    private struct State: Sendable {
+        var defaultHeaders: [(String, String)] = []
+        var loopGroup: EventLoopGroup! = nil
+        var routes: [Route] = []
+        var defaultHandler: HandlerType? = nil
+        var errorHandler: ErrorHandler? = nil
+    }
+
+    private let state = NIOLockedValueBox(State())
+
+    public var defaultHeaders: [(String, String)] {
+        get { self.state.withLockedValue { $0.defaultHeaders } }
+        set { self.state.withLockedValue { $0.defaultHeaders = newValue } }
+    }
 
     public init(@DSLMaker routing: () -> [Route] = { () in [] }) {
-        self.routes = []
         self.addRoutes(routes: routing())
     }
 
@@ -21,24 +31,27 @@ open class App {
     }
 
     private func addRoutes(routes: [Route]) {
-        for route in routes {
-            switch route.handler {
-            case .error(let handler):
-                self.errorHandler = handler
-            case .normal, .future:
-                if route.matcher is AllMatcher {
-                    self.defaultHandler = route.handler
-                } else {
-                    self.routes.append(route)
+        self.state.withLockedValue { state in
+            for route in routes {
+                switch route.handler {
+                case .error(let handler):
+                    state.errorHandler = handler
+                case .normal, .future:
+                    if route.matcher is AllMatcher {
+                        state.defaultHandler = route.handler
+                    } else {
+                        state.routes.append(route)
+                    }
                 }
             }
         }
     }
 
     public func start(_ port: Int, host: String = "0.0.0.0") throws {
-        self.loopGroup = MultiThreadedEventLoopGroup(numberOfThreads: System.coreCount)
+        let loopGroup = MultiThreadedEventLoopGroup(numberOfThreads: System.coreCount)
+        self.state.withLockedValue { $0.loopGroup = loopGroup }
         let reuseAddrOpt = ChannelOptions.socket(SocketOptionLevel(SOL_SOCKET), SO_REUSEADDR)
-        let bootstrap = ServerBootstrap(group: self.loopGroup)
+        let bootstrap = ServerBootstrap(group: loopGroup)
             .serverChannelOption(ChannelOptions.backlog, value: 256)
             .serverChannelOption(reuseAddrOpt, value: 1)
             .childChannelInitializer { (channel) -> EventLoopFuture<Void> in
@@ -57,14 +70,16 @@ open class App {
         //try serverChannel.closeFuture.wait()
     }
 
-    public func stop(_ callback: @escaping (Error?) -> Void) {
-        self.loopGroup.shutdownGracefully { (error) in
-            self.loopGroup = nil
+    public func stop(_ callback: @escaping @Sendable (Error?) -> Void) {
+        let loopGroup = self.state.withLockedValue { $0.loopGroup! }
+        loopGroup.shutdownGracefully { (error) in
+            self.state.withLockedValue { $0.loopGroup = nil }
             callback(error)
         }
     }
 
-    final class HTTPHandler: ChannelInboundHandler {
+    // @unchecked because `request` and `buffer` are only accessed on the event loop of the channel.
+    final class HTTPHandler: ChannelInboundHandler, @unchecked Sendable {
         typealias InboundIn = HTTPServerRequestPart
 
         private let app: App
@@ -92,7 +107,7 @@ open class App {
         }
 
         private func handleError(_ error: Error, channel: Channel) {
-            if let handler = self.app.errorHandler {
+            if let handler = self.app.state.withLockedValue({ $0.errorHandler }) {
                 let response = handler(self.request, error)
                 self.handleResponse(channel: channel, response: response)
             } else {
@@ -114,8 +129,9 @@ open class App {
             case .end:
                 let channel = context.channel
                 self.request.body = self.buffer
+                let state = self.app.state.withLockedValue { $0 }
                 do {
-                    let route = self.app.routes.first(where: { route in
+                    let route = state.routes.first(where: { route in
                         if case .success(let match) = route.matcher.match(request: self.request) {
                             self.request.match = .success(match)
                             return true
@@ -123,7 +139,7 @@ open class App {
                             return false
                         }
                     })
-                    let handlerType = route?.handler ?? self.app.defaultHandler
+                    let handlerType = route?.handler ?? state.defaultHandler
                     if case .normal(let handler) = handlerType {
                         let response = try handler(self.request)
                         self.handleResponse(channel: channel, response: response)

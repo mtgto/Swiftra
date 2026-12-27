@@ -5,6 +5,7 @@ import NIO
 
 public typealias Handler = (Request) throws -> Response
 public typealias FutureHandler = (Request) -> EventLoopFuture<Response>
+public typealias AsyncHandler = @Sendable (Request) async throws -> Response
 public typealias ErrorHandler = (Request, Error) -> Response
 
 public enum HandlerType {

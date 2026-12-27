@@ -26,21 +26,15 @@ let app = App {
     }
 
     // asynchronous
-    futureGet("/future") { req in
-        let promise = req.makePromise(of: String.self)
-        _ = req.eventLoop.scheduleTask(in: .seconds(1)) {
-            promise.succeed("Hello from future")
-        }
-        return promise.futureResult.map { .text($0) }
+    get("/async") { req in
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        return .text("Hello from async")
     }
 
     // asynchronous with error
-    futureGet("/future/error") { req in
-        let promise = req.makePromise(of: String.self)
-        _ = req.eventLoop.scheduleTask(in: .seconds(1)) {
-            promise.fail(ExampleError())
-        }
-        return promise.futureResult.map { _ in .text("This text is not printed") }
+    get("/async/error") { req in
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        throw ExampleError()
     }
 
     // No route matches

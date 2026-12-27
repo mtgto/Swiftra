@@ -5,7 +5,7 @@ import Foundation
 import NIO
 import NIOHTTP1
 
-public struct Request {
+public struct Request: Sendable {
     public let path: String
     public let queryItems: [URLQueryItem]
     public let header: HTTPRequestHead

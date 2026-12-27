@@ -1,7 +1,5 @@
 # Swiftra
 
-[![Cocoapods](https://img.shields.io/cocoapods/v/Swiftra)](https://cocoapods.org/pods/Swiftra)
-![Platforms](https://img.shields.io/cocoapods/p/Swiftra)
 [![build status](https://github.com/mtgto/Swiftra/workflows/Swift/badge.svg)](https://github.com/mtgto/Swiftra/actions?query=workflow%3ASwift)
 
 A tiny Sinatra-like web framework for Swift.
@@ -35,12 +33,9 @@ let app = App {
     }
 
     // asynchronous
-    futureGet("/future") { req in
-        let promise = req.makePromise(of: String.self)
-        _ = req.eventLoop.scheduleTask(in: .seconds(1)) {
-            promise.succeed("Hello from future")
-        }
-        return promise.futureResult.map { .text($0) }
+    get("/async") { req in
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        return .text("Hello from async")
     }
 
     // No route matches
@@ -74,15 +69,16 @@ try! app.start(1337)
 // try! app.start(1337, host: "localhost")
 ```
 
+## Requirements
+
+- Swift 5.6+
+- macOS 10.15+ / iOS 13+ / Linux
+
 ## Installation
 
 ### Swift Package Manager (SPM)
 
 Add `https://github.com/mtgto/Swiftra` to your dependencies of Swift Package.
-
-### Cocoapods
-
-Add `pod 'Swiftra', '~> 0.3'` to your Podfile.
 
 ## Features
 

@@ -4,7 +4,7 @@
 import Foundation
 import NIOHTTP1
 
-public enum Match: Equatable {
+public enum Match: Equatable, Sendable {
     case success([String: String])
     case failure
 }

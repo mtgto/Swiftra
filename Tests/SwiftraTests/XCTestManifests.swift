@@ -6,6 +6,7 @@ import XCTest
 #if !canImport(ObjectiveC)
     public func allTests() -> [XCTestCaseEntry] {
         return [
+            testCase(AsyncHandlerTests.allTests),
             testCase(MatcherTests.allTests),
             testCase(RequestTests.allTests),
             testCase(ResponseTests.allTests),

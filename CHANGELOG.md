@@ -1,5 +1,25 @@
 CHANGELOG
 ====
+## Unreleased
+
+### Added
+
+- Support Swift Concurrency. `get`, `post`, `handle` and `notFound` accept `async` handlers
+- `Request`, `Response` and `Match` conform to `Sendable`
+
+### Changed
+
+- Require Swift 5.6 and macOS 10.15 or later
+- Require SwiftNIO 2.42.0 or later, and update SwiftNIO to 2.106.1
+
+### Deprecated
+
+- `futureGet`, `futurePost` and `futureHandle`. Use `get`, `post` and `handle` with an `async` handler instead
+
+### Removed
+
+- Drop CocoaPods support. Use Swift Package Manager instead
+
 ## v0.6.0 (2025-02-13)
 
 ### Changed

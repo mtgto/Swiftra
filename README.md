@@ -1,7 +1,5 @@
 # Swiftra
 
-[![Cocoapods](https://img.shields.io/cocoapods/v/Swiftra)](https://cocoapods.org/pods/Swiftra)
-![Platforms](https://img.shields.io/cocoapods/p/Swiftra)
 [![build status](https://github.com/mtgto/Swiftra/workflows/Swift/badge.svg)](https://github.com/mtgto/Swiftra/actions?query=workflow%3ASwift)
 
 A tiny Sinatra-like web framework for Swift.
@@ -79,10 +77,6 @@ try! app.start(1337)
 ### Swift Package Manager (SPM)
 
 Add `https://github.com/mtgto/Swiftra` to your dependencies of Swift Package.
-
-### Cocoapods
-
-Add `pod 'Swiftra', '~> 0.3'` to your Podfile.
 
 ## Features
 

@@ -1,5 +1,11 @@
 CHANGELOG
 ====
+## Unreleased
+
+### Removed
+
+- Drop CocoaPods support. Use Swift Package Manager instead
+
 ## v0.6.0 (2025-02-13)
 
 ### Changed

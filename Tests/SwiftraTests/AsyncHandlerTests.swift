@@ -134,6 +134,17 @@ class AsyncHandlerTests: XCTestCase {
         assert(try send("GET /unknown HTTP/1.1\r\n\r\n", to: app), status: "404 Not Found", body: "sync not found")
     }
 
+    func testDefaultNotFound() throws {
+        let app = App {
+            get("/sync") { req in
+                .text("sync")
+            }
+        }
+        assert(try send("GET /unknown HTTP/1.1\r\n\r\n", to: app), status: "404 Not Found", body: "Not Found")
+        assert(try send("POST /sync HTTP/1.1\r\nContent-Length: 0\r\n\r\n", to: app), status: "404 Not Found", body: "Not Found")
+        assert(try send("GET /sync HTTP/1.1\r\n\r\n", to: app), status: "200 OK", body: "sync")
+    }
+
     static var allTests: [(String, (AsyncHandlerTests) -> () throws -> Void)] {
         [
             ("testAsyncHandlers", testAsyncHandlers),
@@ -141,6 +152,7 @@ class AsyncHandlerTests: XCTestCase {
             ("testFutureOfAnotherEventLoop", testFutureOfAnotherEventLoop),
             ("testAsyncNotFound", testAsyncNotFound),
             ("testSyncNotFound", testSyncNotFound),
+            ("testDefaultNotFound", testDefaultNotFound),
         ]
     }
 }

@@ -8,7 +8,7 @@ open class App {
     public var defaultHeaders: [(String, String)] = []
     private var loopGroup: EventLoopGroup! = nil
     private var routes: [Route]
-    private var defaultHandler: Handler? = nil
+    private var defaultHandler: HandlerType? = nil
     private var errorHandler: ErrorHandler? = nil
 
     public init(@DSLMaker routing: () -> [Route] = { () in [] }) {
@@ -25,14 +25,12 @@ open class App {
             switch route.handler {
             case .error(let handler):
                 self.errorHandler = handler
-            case .normal(let handler):
+            case .normal, .future:
                 if route.matcher is AllMatcher {
-                    self.defaultHandler = handler
+                    self.defaultHandler = route.handler
                 } else {
                     self.routes.append(route)
                 }
-            case .future(_):
-                self.routes.append(route)
             }
         }
     }
@@ -117,26 +115,19 @@ open class App {
                 let channel = context.channel
                 self.request.body = self.buffer
                 do {
-                    guard
-                        let route = self.app.routes.first(where: { route in
-                            if case .success(let match) = route.matcher.match(request: self.request) {
-                                self.request.match = .success(match)
-                                return true
-                            } else {
-                                return false
-                            }
-                        })
-                    else {
-                        if let handler = self.app.defaultHandler {
-                            let response = try handler(self.request)
-                            self.handleResponse(channel: channel, response: response)
+                    let route = self.app.routes.first(where: { route in
+                        if case .success(let match) = route.matcher.match(request: self.request) {
+                            self.request.match = .success(match)
+                            return true
+                        } else {
+                            return false
                         }
-                        return
-                    }
-                    if case .normal(let handler) = route.handler {
+                    })
+                    let handlerType = route?.handler ?? self.app.defaultHandler
+                    if case .normal(let handler) = handlerType {
                         let response = try handler(self.request)
                         self.handleResponse(channel: channel, response: response)
-                    } else if case .future(let handler) = route.handler {
+                    } else if case .future(let handler) = handlerType {
                         handler(self.request).whenComplete { (result) in
                             if case .success(let response) = result {
                                 self.handleResponse(channel: channel, response: response)

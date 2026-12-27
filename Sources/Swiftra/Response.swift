@@ -6,7 +6,7 @@ import NIO
 import NIOHTTP1
 
 // ステータスコードとか指定したいときに使う
-public enum Response {
+public enum Response: Sendable {
     case text(String, status: HTTPResponseStatus = .ok, contentType: String = ContentType.textPlain.withCharset(), headers: [(String, String)] = [])
     case data(
         Data, status: HTTPResponseStatus = .ok, contentType: String = ContentType.applicationOctetStream.rawValue, headers: [(String, String)] = [])

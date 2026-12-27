@@ -33,12 +33,9 @@ let app = App {
     }
 
     // asynchronous
-    futureGet("/future") { req in
-        let promise = req.makePromise(of: String.self)
-        _ = req.eventLoop.scheduleTask(in: .seconds(1)) {
-            promise.succeed("Hello from future")
-        }
-        return promise.futureResult.map { .text($0) }
+    get("/async") { req in
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        return .text("Hello from async")
     }
 
     // No route matches
@@ -71,6 +68,11 @@ try! app.start(1337)
 // You can customize bind address
 // try! app.start(1337, host: "localhost")
 ```
+
+## Requirements
+
+- Swift 5.6+
+- macOS 10.15+ / iOS 13+ / Linux
 
 ## Installation
 

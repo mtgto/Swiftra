@@ -54,8 +54,9 @@ public final class App: Sendable {
             .serverChannelOption(ChannelOptions.backlog, value: 256)
             .serverChannelOption(reuseAddrOpt, value: 1)
             .childChannelInitializer { (channel) -> EventLoopFuture<Void> in
-                channel.pipeline.configureHTTPServerPipeline().flatMap {
-                    channel.pipeline.addHandler(HTTPHandler(self))
+                channel.eventLoop.makeCompletedFuture {
+                    try channel.pipeline.syncOperations.configureHTTPServerPipeline()
+                    try channel.pipeline.syncOperations.addHandler(HTTPHandler(self))
                 }
             }
             .childChannelOption(ChannelOptions.socket(IPPROTO_TCP, TCP_NODELAY), value: 1)
@@ -77,8 +78,7 @@ public final class App: Sendable {
         }
     }
 
-    // @unchecked because `request` and `buffer` are only accessed on the event loop of the channel.
-    final class HTTPHandler: ChannelInboundHandler, @unchecked Sendable {
+    final class HTTPHandler: ChannelInboundHandler {
         typealias InboundIn = HTTPServerRequestPart
 
         private let app: App
@@ -143,11 +143,12 @@ public final class App: Sendable {
                         let response = try handler(self.request)
                         self.handleResponse(channel: channel, response: response)
                     } else if case .future(let handler) = handlerType {
-                        handler(self.request).whenComplete { (result) in
+                        let loopBoundSelf = NIOLoopBound(self, eventLoop: context.eventLoop)
+                        handler(self.request).hop(to: context.eventLoop).whenComplete { (result) in
                             if case .success(let response) = result {
-                                self.handleResponse(channel: channel, response: response)
+                                loopBoundSelf.value.handleResponse(channel: channel, response: response)
                             } else if case .failure(let error) = result {
-                                self.handleError(error, channel: channel)
+                                loopBoundSelf.value.handleError(error, channel: channel)
                             }
                         }
                     }

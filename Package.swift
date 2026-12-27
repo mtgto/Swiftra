@@ -15,7 +15,7 @@ let package = Package(
             targets: ["Swiftra"])
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-nio.git", "2.42.0"..<"3.0.0")
+        .package(url: "https://github.com/apple/swift-nio.git", "2.49.0"..<"3.0.0")
     ],
     targets: [
         .target(

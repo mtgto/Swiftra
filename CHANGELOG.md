@@ -11,9 +11,9 @@ CHANGELOG
 
 - `App` is now a `final` class and can no longer be subclassed
 - `App`, `Route`, `HandlerType` and `Matcher` conform to `Sendable`, and handlers and the callback of `App.stop` are `@Sendable`
-- Fix data races when `App` is modified while it is running
+- Fix data races when `App` is modified while it is running, or when a future handler returns a future of another event loop
 - Require Swift 5.6 and macOS 10.15 or later
-- Require SwiftNIO 2.42.0 or later, and update SwiftNIO to 2.106.1
+- Require SwiftNIO 2.49.0 or later, and update SwiftNIO to 2.106.1
 
 ### Deprecated
 

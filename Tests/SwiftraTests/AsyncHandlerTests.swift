@@ -30,8 +30,9 @@ class AsyncHandlerTests: XCTestCase {
         defer { try? group.syncShutdownGracefully() }
         let channel = try ClientBootstrap(group: group)
             .channelInitializer { channel in
-                channel.pipeline.configureHTTPServerPipeline().flatMap {
-                    channel.pipeline.addHandler(App.HTTPHandler(app))
+                channel.eventLoop.makeCompletedFuture {
+                    try channel.pipeline.syncOperations.configureHTTPServerPipeline()
+                    try channel.pipeline.syncOperations.addHandler(App.HTTPHandler(app))
                 }
             }
             .withConnectedSocket(sockets[1])
@@ -89,6 +90,24 @@ class AsyncHandlerTests: XCTestCase {
         assert(try send("GET /error HTTP/1.1\r\n\r\n", to: app), status: "502 Bad Gateway", body: "/error true")
     }
 
+    func testFutureOfAnotherEventLoop() throws {
+        let group = MultiThreadedEventLoopGroup(numberOfThreads: 1)
+        defer { try? group.syncShutdownGracefully() }
+        let app = App {
+            Route(
+                matcher: PathMatcher(method: .GET, path: "/future"),
+                handler: .future { _ in group.next().submit { .text("future") } })
+            Route(
+                matcher: PathMatcher(method: .GET, path: "/error"),
+                handler: .future { _ in group.next().submit { throw TestError() } })
+            error { req, error in
+                .text("\(req.path) \(error is TestError)", status: .badGateway)
+            }
+        }
+        assert(try send("GET /future HTTP/1.1\r\n\r\n", to: app), status: "200 OK", body: "future")
+        assert(try send("GET /error HTTP/1.1\r\n\r\n", to: app), status: "502 Bad Gateway", body: "/error true")
+    }
+
     func testAsyncNotFound() throws {
         let app = App {
             notFound { req in
@@ -119,6 +138,7 @@ class AsyncHandlerTests: XCTestCase {
         [
             ("testAsyncHandlers", testAsyncHandlers),
             ("testAsyncHandlerError", testAsyncHandlerError),
+            ("testFutureOfAnotherEventLoop", testFutureOfAnotherEventLoop),
             ("testAsyncNotFound", testAsyncNotFound),
             ("testSyncNotFound", testSyncNotFound),
         ]

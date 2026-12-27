@@ -151,6 +151,8 @@ public final class App: Sendable {
                                 loopBoundSelf.value.handleError(error, channel: channel)
                             }
                         }
+                    } else {
+                        self.handleResponse(channel: channel, response: .text("Not Found", status: .notFound))
                     }
                 } catch {
                     self.handleError(error, channel: channel)

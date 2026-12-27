@@ -38,7 +38,7 @@ let app = App {
         return .text("Hello from async")
     }
 
-    // No route matches
+    // No route matches. Without `notFound`, Swiftra responds with "404 Not Found"
     notFound { req in
         .text("Not Found", status: .notFound)
     }

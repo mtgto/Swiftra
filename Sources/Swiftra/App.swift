@@ -5,8 +5,7 @@ import NIO
 import NIOConcurrencyHelpers
 import NIOHTTP1
 
-// @unchecked because the class is open. All mutable state is in `state`, which is protected by a lock.
-open class App: @unchecked Sendable {
+public final class App: Sendable {
     private struct State: Sendable {
         var defaultHeaders: [(String, String)] = []
         var loopGroup: EventLoopGroup! = nil
